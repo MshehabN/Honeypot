@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Honeypot Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+        
+        .stat-label {
+            color: #666;
+            font-size: 1.1em;
+        }
+        
+        .section {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .service-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            margin: 5px;
+            border-radius: 20px;
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .ip-item {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f5f5f5;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logs-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .logs-table th,
+        .logs-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .logs-table th {
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .logs-table tr:hover {
+            background: #f5f5f5;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #4caf50;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            margin-bottom: 20px;
+        }
+        
+        .refresh-btn:hover {
+            background: #5568d3;
+        }
+        
+        .refresh-btn:active {
+            background: #4455b3;
+            transform: scale(0.98);
+        }
+        
+        .refresh-btn.loading {
+            opacity: 0.7;
+            cursor: wait;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Honeypot Dashboard</h1>
+        
+        <button class="refresh-btn" id="refresh-btn" onclick="showRefreshFeedback(); loadData();">Refresh</button>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Connections</div>
+                <div class="stat-value" id="total-connections">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Unique IP Addresses</div>
+                <div class="stat-value" id="unique-ips">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Status</div>
+                <div class="stat-value" style="font-size: 1.5em;">
+                    <span class="status-indicator"></span>Active
+                </div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Services Targeted</h2>
+            <div id="services"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Top IP Addresses</h2>
+            <div id="top-ips"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Recent Connections</h2>
+            <table class="logs-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Service</th>
+                        <th>IP Address</th>
+                        <th>Port</th>
+                        <th>Data Preview</th>
+                    </tr>
+                </thead>
+                <tbody id="recent-logs">
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <script>
+        function showRefreshFeedback() {
+            const btn = document.getElementById('refresh-btn');
+            btn.classList.add('loading');
+            btn.textContent = 'Refreshing...';
+            setTimeout(() => {
+                btn.classList.remove('loading');
+                btn.textContent = 'Refresh';
+            }, 500);
+        }
+        
+        function loadData() {
+            fetch('/api/stats')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('total-connections').textContent = data.total_connections;
+                    document.getElementById('unique-ips').textContent = data.unique_ips;
+                    
+                    // Services
+                    const servicesDiv = document.getElementById('services');
+                    servicesDiv.innerHTML = '';
+                    if (Object.keys(data.services).length === 0) {
+                        servicesDiv.innerHTML = '<p style="color: #666;">No services targeted yet</p>';
+                    } else {
+                        for (const [service, count] of Object.entries(data.services)) {
+                            const badge = document.createElement('span');
+                            badge.className = 'service-badge';
+                            badge.textContent = `${service.toUpperCase()}: ${count}`;
+                            servicesDiv.appendChild(badge);
+                        }
+                    }
+                    
+                    // Top IPs
+                    const topIpsDiv = document.getElementById('top-ips');
+                    topIpsDiv.innerHTML = '';
+                    if (data.top_ips.length === 0) {
+                        topIpsDiv.innerHTML = '<p style="color: #666;">No connections yet</p>';
+                    } else {
+                        data.top_ips.forEach(item => {
+                            const div = document.createElement('div');
+                            div.className = 'ip-item';
+                            div.innerHTML = `
+                                <span><strong>${item.ip}</strong></span>
+                                <span>${item.count} connection${item.count !== 1 ? 's' : ''}</span>
+                            `;
+                            topIpsDiv.appendChild(div);
+                        });
+                    }
+                    
+                    // Recent logs
+                    const logsTbody = document.getElementById('recent-logs');
+                    logsTbody.innerHTML = '';
+                    if (data.recent_connections.length === 0) {
+                        logsTbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #666;">No connections logged yet</td></tr>';
+                    } else {
+                        data.recent_connections.forEach(log => {
+                            const tr = document.createElement('tr');
+                            const date = new Date(log.timestamp);
+                            tr.innerHTML = `
+                                <td>${date.toLocaleString()}</td>
+                                <td><strong>${log.service.toUpperCase()}</strong></td>
+                                <td>${log.client_ip}</td>
+                                <td>${log.client_port}</td>
+                                <td>${log.data_preview.substring(0, 50)}${log.data_preview.length > 50 ? '...' : ''}</td>
+                            `;
+                            logsTbody.appendChild(tr);
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading data:', error);
+                    alert('Error loading data. Make sure the dashboard server is running.');
+                });
+        }
+        
+        // Load data on page load and refresh every 5 seconds
+        loadData();
+        setInterval(loadData, 5000);
+    </script>
+</body>
+</html>
+
