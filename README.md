@@ -1,6 +1,6 @@
-# Simple Honeypot Project
+# Honeypot Project
 
-Basic honeypot to catch and log connection attempts. Built this to learn about network security and for my portfolio.
+Honeypot to catch and log connection attempts. Built this to learn about network security and for my portfolio.
 
 ## What it does
 
